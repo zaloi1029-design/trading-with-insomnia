@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TRADING WITH INSOMNIA
 
-## Getting Started
+Ứng dụng web phân tích thị trường tài chính (**Next.js App Router, Tailwind CSS, TypeScript**) giao diện nền trắng + xanh Navy hiện đại, hỗ trợ chuyển nhanh **Sáng / Tối**, tối ưu cho **điện thoại** và tích hợp **TradingView thời gian thực** cùng **Trợ lý Gemini AI**.
 
-First, run the development server:
+## Tính năng chính
+
+1. **Biểu đồ TradingView thời gian thực**:
+   - Thanh chuyển nhanh các cặp phổ biến: `XAU/USD`, `EUR/USD`, `GBP/USD`, `USD/JPY`, `BTC/USD`, `Dầu WTI`, `Dầu Brent`, `DXY` (cùng `XAG/USD`, `AUD/USD`, `NAS100`, `US30`, `US10Y` trong Watchlist).
+   - Đủ 8 khung thời gian: `M1`, `M5`, `M15`, `M30`, `H1`, `H4`, `D1`, `W1`.
+   - Bật/tắt nhanh chỉ báo `EMA 20`, `EMA 50`, `RSI`, `MACD` và tùy chọn bảng màu nến.
+   - Đồng bộ tự động giao diện **Sáng / Tối** trực tiếp vào nền biểu đồ TradingView.
+
+2. **Cá nhân hóa — Hồ sơ Trader (`localStorage`)**:
+   - Tên hiển thị, múi giờ giao dịch (mặc định `GMT+7`) kèm đồng hồ mở/đóng **Phiên Á / Âu / Mỹ**.
+   - Phong cách (`Scalping` / `Intraday` / `Swing`), phiên ưu tiên, quy tắc giao dịch cá nhân.
+   - Chỉnh trực tiếp **Vốn đang có ($)**, **% Rủi ro/lệnh**, **R:R tối thiểu** ngay trong khung phân tích AI.
+   - Tùy chỉnh Watchlist, màu nến và bố cục Đầy đủ / Gọn.
+
+3. **Trợ lý Gemini AI Phân tích (Backend bảo mật `/api/analyze`)**:
+   - Chọn trực tiếp model `Gemini 2.5 Flash` hoặc `Gemini 2.5 Pro` (dự phòng OpenAI nếu cần).
+   - Đọc ảnh chụp biểu đồ (Vision: tải lên, kéo thả, hoặc `Ctrl+V` dán trực tiếp).
+   - Tự động gửi kèm **Hồ sơ Trader** & vốn đang có để ước lượng **Khối lượng vào lệnh (Lot size)**, **Lỗ SL ($)**, **Lời TP2 ($)**, **Xu hướng & Động lượng**, **3 kịch bản (Tăng / Giảm / Sideways)** kèm xác suất và điều kiện vô hiệu hóa.
+   - Lưu lịch sử phân tích trên `localStorage` theo từng mã, có tuyên bố miễn trừ trách nhiệm rõ ràng.
+
+4. **Tối ưu trên điện thoại**:
+   - Thanh điều hướng nhanh dưới đáy màn hình (`Biểu đồ` • `Gemini AI` • `Hồ sơ`).
+   - Thanh chọn mã và khung thời gian vuốt ngang mượt mà.
+
+## Cài đặt & chạy trên máy cá nhân
+
+```bash
+npm install
+cp .env.local.example .env.local
+```
+
+Mở file `.env.local` và điền API Key từ [Google AI Studio](https://aistudio.google.com/apikey):
+
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+Sau đó chạy ứng dụng:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Mở `http://localhost:3000` trên trình duyệt.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Lưu ý miễn trừ trách nhiệm
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Mọi nội dung phân tích trong ứng dụng chỉ mang tính chất **tham khảo kỹ thuật**, không phải lời khuyên đầu tư hay khuyến nghị tài chính.
