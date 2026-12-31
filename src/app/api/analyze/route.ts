@@ -569,8 +569,16 @@ async function requestGeminiModel(params: {
   systemPrompt: string;
   parts: Array<Record<string, unknown>>;
   omitThinkingConfig?: boolean;
+  timeoutMs?: number;
 }): Promise<Response> {
-  const { apiKey, model, systemPrompt, parts, omitThinkingConfig } = params;
+  const {
+    apiKey,
+    model,
+    systemPrompt,
+    parts,
+    omitThinkingConfig,
+    timeoutMs = 20000,
+  } = params;
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   const generationConfig: Record<string, unknown> = {
@@ -590,6 +598,7 @@ async function requestGeminiModel(params: {
       "Content-Type": "application/json",
       "x-goog-api-key": apiKey,
     },
+    signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({
       systemInstruction: {
         parts: [{ text: systemPrompt }],
@@ -617,14 +626,11 @@ async function callGeminiAPI(
     ? normalizeGeminiModelName(requestedModel)
     : normalizeGeminiModelName(process.env.GEMINI_MODEL);
 
-  const modelsToTry = Array.from(
-    new Set<string>([
-      primaryModel,
-      "gemini-3.5-flash-lite",
-      "gemini-helium",
-      "gemini-3.8-flash",
-    ])
-  );
+  const fallbackModel =
+    primaryModel === "gemini-3.5-flash-lite"
+      ? "gemini-helium"
+      : "gemini-3.5-flash-lite";
+  const modelsToTry = Array.from(new Set<string>([primaryModel, fallbackModel]));
 
   const parts: Array<Record<string, unknown>> = [{ text: userPrompt }];
   if (imageBase64 && imageMimeType) {
@@ -640,28 +646,53 @@ async function callGeminiAPI(
   let lastMessage = "Không thể kết nối tới Gemini API.";
 
   for (const model of modelsToTry) {
-    let response = await requestGeminiModel({
-      apiKey,
-      model,
-      systemPrompt,
-      parts,
-      omitThinkingConfig: false,
-    });
+    let response: Response;
+    try {
+      response = await requestGeminiModel({
+        apiKey,
+        model,
+        systemPrompt,
+        parts,
+        omitThinkingConfig: false,
+        timeoutMs: model === "gemini-3.5-flash-lite" ? 20000 : 18000,
+      });
+    } catch (fetchErr) {
+      const isTimeout =
+        fetchErr instanceof Error &&
+        (fetchErr.name === "TimeoutError" || fetchErr.name === "AbortError");
+      lastStatus = isTimeout ? 504 : 502;
+      lastMessage = isTimeout
+        ? `Model ${model} phản hồi quá chậm (quá 18 giây).`
+        : fetchErr instanceof Error
+          ? fetchErr.message
+          : "Lỗi kết nối mạng tới Gemini API.";
+      continue;
+    }
 
     if (!response.ok) {
       let errText = await response.text();
 
       // Nếu model không nhận thinkingConfig ở mức hiện tại, thử gọi lại không kèm thinkingConfig
       if (response.status === 400 && /thinking/i.test(errText)) {
-        response = await requestGeminiModel({
-          apiKey,
-          model,
-          systemPrompt,
-          parts,
-          omitThinkingConfig: true,
-        });
-        if (!response.ok) {
-          errText = await response.text();
+        try {
+          response = await requestGeminiModel({
+            apiKey,
+            model,
+            systemPrompt,
+            parts,
+            omitThinkingConfig: true,
+            timeoutMs: 18000,
+          });
+          if (!response.ok) {
+            errText = await response.text();
+          }
+        } catch (retryErr) {
+          lastStatus = 504;
+          lastMessage =
+            retryErr instanceof Error
+              ? retryErr.message
+              : "Lỗi kết nối khi thử lại Gemini API.";
+          continue;
         }
       }
 

@@ -189,17 +189,42 @@ export function AICopilotPanel({
         }),
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: Record<string, unknown> | null = null;
+      try {
+        data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
+      } catch {
+        data = null;
+      }
 
       if (!response.ok) {
         if (data?.code === "MISSING_API_KEY") {
           setIsMissingKeyError(true);
         }
-        setErrorMsg(data?.error || "Không thể thực hiện phân tích AI.");
+        if (typeof data?.error === "string" && data.error.trim()) {
+          setErrorMsg(data.error);
+        } else if (response.status === 504) {
+          setErrorMsg(
+            "Server phản hồi quá thời gian chờ (504). Hãy chọn Flash-Lite ⚡ để phân tích siêu nhanh hoặc bấm thử lại."
+          );
+        } else if (response.status === 413) {
+          setErrorMsg(
+            "Ảnh chụp biểu đồ gửi lên hơi nặng (413). Hãy cắt gọn ảnh hoặc thử lại không kèm ảnh."
+          );
+        } else {
+          setErrorMsg(
+            `Lỗi server (${response.status}). Vui lòng thử lại sau vài giây.`
+          );
+        }
         return;
       }
 
-      const analysisResult = data as AIAnalysisResult;
+      if (!data) {
+        setErrorMsg("Server trả về dữ liệu trống. Vui lòng bấm phân tích lại.");
+        return;
+      }
+
+      const analysisResult = data as unknown as AIAnalysisResult;
       setSelectedResult(analysisResult);
 
       const newEntry: AnalysisHistoryEntry = {
@@ -218,7 +243,9 @@ export function AICopilotPanel({
       };
       onSaveHistory(newEntry);
     } catch {
-      setErrorMsg("Lỗi kết nối tới server /api/analyze. Vui lòng thử lại.");
+      setErrorMsg(
+        "Mất kết nối mạng tới server phân tích. Hãy kiểm tra mạng và bấm thử lại."
+      );
     } finally {
       setIsLoading(false);
     }
