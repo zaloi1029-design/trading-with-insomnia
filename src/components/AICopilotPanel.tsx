@@ -76,7 +76,7 @@ export function AICopilotPanel({
 }: AICopilotPanelProps) {
   const [activeTab, setActiveTab] = useState<"analyze" | "history">("analyze");
   const [geminiModel, setGeminiModel] =
-    useState<GeminiModelId>("gemini-helium");
+    useState<GeminiModelId>("gemini-3.5-flash-lite");
   const [currentPrice, setCurrentPrice] = useState("");
   const [userNotes, setUserNotes] = useState("");
   const [chartImage, setChartImage] = useState<ProcessedChartImage | null>(null);

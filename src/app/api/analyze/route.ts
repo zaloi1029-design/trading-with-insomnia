@@ -22,7 +22,7 @@ interface AnalyzeRequestBody {
   demoMode?: boolean;
 }
 
-const DEFAULT_GEMINI_MODEL: GeminiModelId = "gemini-helium";
+const DEFAULT_GEMINI_MODEL: GeminiModelId = "gemini-3.5-flash-lite";
 
 const ALLOWED_GEMINI_MODELS = new Set<string>([
   "gemini-helium",
@@ -114,8 +114,9 @@ YÊU CẦU ĐẦU RA (BẮT BUỘC BẰNG TIẾNG VIỆT, CHÍNH XÁC, KHÁCH QU
    - Ước lượng lợi nhuận dự kiến tại TP2 (rewardUsd, VD: "+$${(maxRiskUsd * (profile.minRR || 2)).toFixed(0)} USD").
    - Tỷ lệ R:R của TP2 đạt ít nhất 1:${profile.minRR || 2}.
    - Nếu có ảnh chụp biểu đồ (Vision), hãy đọc trực tiếp các mốc giá từ trục giá bên phải của ảnh để đưa ra con số sát thực tế nhất.
-5. Đánh giá mức độ phù hợp với hồ sơ trader (profileAlignment) — bao gồm nhận xét về mức % rủi ro (${profile.maxRiskPercent || 1}%) so với vốn $${profile.capitalUsd || 10000} — và liệt kê 2–4 lời nhắc kỷ luật rút trực tiếp từ Quy tắc cá nhân của họ (ruleReminders).
+5. Đánh giá mức độ phù hợp với hồ sơ trader (profileAlignment) — bao gồm nhận xét về mức % rủi ro (${profile.maxRiskPercent || 1}%) so với vốn $${profile.capitalUsd || 10000} — và liệt kê 2–3 lời nhắc kỷ luật ngắn rút trực tiếp từ Quy tắc cá nhân của họ (ruleReminders).
 6. Luôn giữ thái độ phân tích kỹ thuật trung lập, chuyên nghiệp; tuyệt đối không cam kết lợi nhuận.
+7. TỐC ĐỘ & SÚC TÍCH: Viết thật ngắn gọn, đúng trọng tâm trader (mỗi mục trendAnalysis, momentumAnalysis, profileAlignment.notes tối đa 1–2 câu ngắn; mỗi trigger, invalidation, notes chỉ 1 câu gọn; không diễn giải dài dòng).
 
 Trả về DUY NHẤT một đối tượng JSON hợp lệ khớp chính xác schema sau (không bọc markdown):
 {
@@ -576,10 +577,10 @@ async function requestGeminiModel(params: {
     responseMimeType: "application/json",
   };
 
-  // Gemini 3.5+ / Helium / 4 không còn dùng temperature; dùng thinkingConfig.thinkingLevel để phản hồi nhanh trong giới hạn serverless
+  // Gemini 3.5+ / Helium / 4 không dùng temperature; ưu tiên thinkingLevel thấp nhất để phản hồi nhanh nhất
   if (!omitThinkingConfig && model !== "gemini-3.5-flash-lite") {
     generationConfig.thinkingConfig = {
-      thinkingLevel: "low",
+      thinkingLevel: model === "gemini-helium" ? "minimal" : "low",
     };
   }
 
@@ -619,9 +620,9 @@ async function callGeminiAPI(
   const modelsToTry = Array.from(
     new Set<string>([
       primaryModel,
+      "gemini-3.5-flash-lite",
       "gemini-helium",
       "gemini-3.8-flash",
-      "gemini-3.5-flash-lite",
     ])
   );
 

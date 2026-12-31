@@ -20,7 +20,7 @@ export async function processChartImageFile(
   const rawDataUrl = await readFileAsDataUrl(file);
   const img = await loadImage(rawDataUrl);
 
-  const mainDataUrl = renderResized(img, 1440, 0.88, "image/jpeg");
+  const mainDataUrl = renderResized(img, 1120, 0.8, "image/jpeg");
   const thumbnailUrl = renderResized(img, 360, 0.72, "image/jpeg");
 
   const sizeKb = Math.round((mainDataUrl.length * 3) / 4 / 1024);

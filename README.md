@@ -17,7 +17,7 @@
    - Tùy chỉnh Watchlist, màu nến và bố cục Đầy đủ / Gọn.
 
 3. **Trợ lý Gemini AI Phân tích (Backend bảo mật `/api/analyze`)**:
-   - Chọn trực tiếp model `Gemini Helium` (mới nhất) hoặc `Gemini 3.5 Flash-Lite` (siêu nhanh), hỗ trợ Free Tier (dự phòng OpenAI nếu cần).
+   - Chọn trực tiếp model `Gemini 3.5 Flash-Lite` (mặc định siêu nhanh) hoặc `Gemini Helium` (phân tích sâu, chế độ `minimal` tối ưu tốc độ), hỗ trợ Free Tier (dự phòng OpenAI nếu cần).
    - Đọc ảnh chụp biểu đồ (Vision: tải lên, kéo thả, hoặc `Ctrl+V` dán trực tiếp).
    - Tự động gửi kèm **Hồ sơ Trader** & vốn đang có để ước lượng **Khối lượng vào lệnh (Lot size)**, **Lỗ SL ($)**, **Lời TP2 ($)**, **Xu hướng & Động lượng**, **3 kịch bản (Tăng / Giảm / Sideways)** kèm xác suất và điều kiện vô hiệu hóa.
    - Lưu lịch sử phân tích trên `localStorage` theo từng mã, có tuyên bố miễn trừ trách nhiệm rõ ràng.
@@ -37,7 +37,7 @@ Mở file `.env.local` và điền API Key từ [Google AI Studio](https://aistu
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-helium
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 Sau đó chạy ứng dụng:
