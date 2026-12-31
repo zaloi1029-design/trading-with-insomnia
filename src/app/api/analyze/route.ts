@@ -22,10 +22,25 @@ interface AnalyzeRequestBody {
   demoMode?: boolean;
 }
 
-const ALLOWED_GEMINI_MODELS = new Set<GeminiModelId>([
-  "gemini-2.5-flash",
-  "gemini-2.5-pro",
+const DEFAULT_GEMINI_MODEL: GeminiModelId = "gemini-helium";
+
+const ALLOWED_GEMINI_MODELS = new Set<string>([
+  "gemini-helium",
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-4-hydrogen",
 ]);
+
+function normalizeGeminiModelName(candidate?: string): string {
+  const cleaned = candidate?.trim();
+  if (!cleaned) return DEFAULT_GEMINI_MODEL;
+  if (ALLOWED_GEMINI_MODELS.has(cleaned)) return cleaned;
+  // Tự động nâng cấp nếu env var hoặc client còn giữ tên model cũ đã bị Google đóng với key mới
+  if (/^gemini-(1\.5|2\.0|2\.5)-/i.test(cleaned)) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return cleaned;
+}
 
 const ALLOWED_IMAGE_MIMES = new Set([
   "image/png",
@@ -49,7 +64,7 @@ function getProviderConfig(): {
     return {
       configured: true,
       provider: "gemini",
-      model: process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+      model: normalizeGeminiModelName(process.env.GEMINI_MODEL),
     };
   }
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
@@ -194,6 +209,20 @@ function sanitizeJsonText(raw: string): string {
       .trim();
   }
   return trimmed;
+}
+
+function parseAiJson(raw: string): Partial<AIAnalysisResult> {
+  const cleaned = sanitizeJsonText(raw);
+  try {
+    return JSON.parse(cleaned) as Partial<AIAnalysisResult>;
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1)) as Partial<AIAnalysisResult>;
+    }
+    throw new Error("Phản hồi JSON từ AI không đúng định dạng. Vui lòng thử phân tích lại.");
+  }
 }
 
 function normalizeResult(
@@ -512,10 +541,67 @@ function buildDemoAnalysis(body: AnalyzeRequestBody): AIAnalysisResult {
     disclaimer: DISCLAIMER_TEXT,
     meta: {
       provider: "demo",
-      model: `${body.geminiModel || "gemini-2.5-flash"} (Demo — Chưa có GEMINI_API_KEY)`,
+      model: `${normalizeGeminiModelName(body.geminiModel)} (Demo — Chưa có GEMINI_API_KEY)`,
       analyzedAt: new Date().toISOString(),
     },
   };
+}
+
+interface GeminiResponsePart {
+  text?: string;
+  thought?: boolean;
+}
+
+function extractErrorMessage(errText: string): string {
+  try {
+    const parsed = JSON.parse(errText) as { error?: { message?: string } };
+    if (parsed?.error?.message) return parsed.error.message;
+  } catch {
+    // Fallback to raw text
+  }
+  return errText.slice(0, 240);
+}
+
+async function requestGeminiModel(params: {
+  apiKey: string;
+  model: string;
+  systemPrompt: string;
+  parts: Array<Record<string, unknown>>;
+  omitThinkingConfig?: boolean;
+}): Promise<Response> {
+  const { apiKey, model, systemPrompt, parts, omitThinkingConfig } = params;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  const generationConfig: Record<string, unknown> = {
+    responseMimeType: "application/json",
+  };
+
+  // Gemini 3.5+ / Helium / 4 không còn dùng temperature; dùng thinkingConfig.thinkingLevel để phản hồi nhanh trong giới hạn serverless
+  if (!omitThinkingConfig && model !== "gemini-3.5-flash-lite") {
+    generationConfig.thinkingConfig = {
+      thinkingLevel: "low",
+    };
+  }
+
+  return fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: systemPrompt }],
+      },
+      contents: [
+        {
+          role: "user",
+          parts,
+        },
+      ],
+      generationConfig,
+    }),
+  });
 }
 
 async function callGeminiAPI(
@@ -526,59 +612,117 @@ async function callGeminiAPI(
   imageMimeType?: string
 ): Promise<{ result: Partial<AIAnalysisResult>; model: string }> {
   const apiKey = process.env.GEMINI_API_KEY!.trim();
-  const model =
-    requestedModel && ALLOWED_GEMINI_MODELS.has(requestedModel)
-      ? requestedModel
-      : process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const primaryModel = requestedModel
+    ? normalizeGeminiModelName(requestedModel)
+    : normalizeGeminiModelName(process.env.GEMINI_MODEL);
+
+  const modelsToTry = Array.from(
+    new Set<string>([
+      primaryModel,
+      "gemini-helium",
+      "gemini-3.8-flash",
+      "gemini-3.5-flash-lite",
+    ])
+  );
 
   const parts: Array<Record<string, unknown>> = [{ text: userPrompt }];
   if (imageBase64 && imageMimeType) {
     parts.push({
-      inline_data: {
-        mime_type: imageMimeType,
+      inlineData: {
+        mimeType: imageMimeType,
         data: imageBase64,
       },
     });
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  let lastStatus = 500;
+  let lastMessage = "Không thể kết nối tới Gemini API.";
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
-    },
-    body: JSON.stringify({
-      system_instruction: {
-        parts: [{ text: systemPrompt }],
-      },
-      contents: [
-        {
-          role: "user",
+  for (const model of modelsToTry) {
+    let response = await requestGeminiModel({
+      apiKey,
+      model,
+      systemPrompt,
+      parts,
+      omitThinkingConfig: false,
+    });
+
+    if (!response.ok) {
+      let errText = await response.text();
+
+      // Nếu model không nhận thinkingConfig ở mức hiện tại, thử gọi lại không kèm thinkingConfig
+      if (response.status === 400 && /thinking/i.test(errText)) {
+        response = await requestGeminiModel({
+          apiKey,
+          model,
+          systemPrompt,
           parts,
-        },
-      ],
-      generationConfig: {
-        temperature: 0.3,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
+          omitThinkingConfig: true,
+        });
+        if (!response.ok) {
+          errText = await response.text();
+        }
+      }
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Gemini API lỗi (${response.status}): ${errText.slice(0, 240)}`);
+      if (!response.ok) {
+        const cleanMsg = extractErrorMessage(errText);
+        lastStatus = response.status;
+        lastMessage = cleanMsg;
+
+        if (
+          (response.status === 400 ||
+            response.status === 401 ||
+            response.status === 403) &&
+          /API_KEY_INVALID|API key not valid|PERMISSION_DENIED|key/i.test(cleanMsg)
+        ) {
+          throw new Error(
+            "GEMINI_API_KEY không hợp lệ hoặc chưa được bật quyền. Hãy kiểm tra lại key trong Google AI Studio và cập nhật trên Vercel rồi bấm Redeploy."
+          );
+        }
+
+        // Tự động chuyển sang model Free Tier dự phòng nếu gặp 404 / 429 / 5xx
+        if ([404, 429, 500, 502, 503, 504].includes(response.status)) {
+          continue;
+        }
+
+        throw new Error(`Gemini API lỗi (${response.status}): ${cleanMsg}`);
+      }
+    }
+
+    const data = await response.json();
+    const responseParts: GeminiResponsePart[] = Array.isArray(
+      data?.candidates?.[0]?.content?.parts
+    )
+      ? data.candidates[0].content.parts
+      : [];
+
+    // Bỏ qua các part suy luận nội bộ (thought: true) để lấy đúng phần JSON trả về
+    const text = responseParts
+      .filter((part) => !part.thought && typeof part.text === "string")
+      .map((part) => part.text)
+      .join("")
+      .trim();
+
+    if (!text) {
+      const reason =
+        data?.promptFeedback?.blockReason ||
+        data?.candidates?.[0]?.finishReason ||
+        "EMPTY_RESPONSE";
+      lastMessage = `Gemini (${model}) không trả về nội dung (${reason}).`;
+      continue;
+    }
+
+    const parsed = parseAiJson(text);
+    return { result: parsed, model };
   }
 
-  const data = await response.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text || typeof text !== "string") {
-    throw new Error("Gemini API không trả về nội dung phân tích hợp lệ.");
+  if (lastStatus === 429) {
+    throw new Error(
+      "Gemini Free Tier đang chạm giới hạn tạm thời (429). Bạn chờ khoảng 30–60 giây rồi bấm phân tích lại hoặc chuyển sang Flash-Lite nhé."
+    );
   }
 
-  const parsed = JSON.parse(sanitizeJsonText(text)) as Partial<AIAnalysisResult>;
-  return { result: parsed, model };
+  throw new Error(`Gemini API lỗi (${lastStatus}): ${lastMessage}`);
 }
 
 async function callOpenAIAPI(
@@ -632,7 +776,7 @@ async function callOpenAIAPI(
     throw new Error("OpenAI API không trả về nội dung phân tích hợp lệ.");
   }
 
-  const parsed = JSON.parse(sanitizeJsonText(text)) as Partial<AIAnalysisResult>;
+  const parsed = parseAiJson(text);
   return { result: parsed, model };
 }
 

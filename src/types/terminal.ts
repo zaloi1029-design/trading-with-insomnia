@@ -20,22 +20,25 @@ export type ThemeMode = "light" | "dark";
 
 export type CandleThemePreset = "classic" | "gold-slate" | "cyan-amber";
 
-export type GeminiModelId = "gemini-2.5-flash" | "gemini-2.5-pro";
+export type GeminiModelId = "gemini-helium" | "gemini-3.5-flash-lite";
 
 export const GEMINI_MODEL_OPTIONS: {
   id: GeminiModelId;
+  shortLabel: string;
   label: string;
   hint: string;
 }[] = [
   {
-    id: "gemini-2.5-flash",
-    label: "Gemini 2.5 Flash",
-    hint: "Nhanh, tối ưu phân tích & đọc ảnh chart liên tục",
+    id: "gemini-helium",
+    shortLabel: "Helium",
+    label: "Gemini Helium",
+    hint: "Model mới nhất — thông minh, phân tích biểu đồ Vision & kịch bản chuẩn xác (Free Tier)",
   },
   {
-    id: "gemini-2.5-pro",
-    label: "Gemini 2.5 Pro",
-    hint: "Suy luận chuyên sâu cho cấu trúc đa khung & kịch bản phức tạp",
+    id: "gemini-3.5-flash-lite",
+    shortLabel: "Flash-Lite",
+    label: "Gemini 3.5 Flash-Lite",
+    hint: "Siêu nhanh, hạn mức miễn phí cao khi quét nhiều cặp liên tục (Free Tier)",
   },
 ];
 

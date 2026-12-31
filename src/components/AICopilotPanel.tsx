@@ -76,7 +76,7 @@ export function AICopilotPanel({
 }: AICopilotPanelProps) {
   const [activeTab, setActiveTab] = useState<"analyze" | "history">("analyze");
   const [geminiModel, setGeminiModel] =
-    useState<GeminiModelId>("gemini-2.5-flash");
+    useState<GeminiModelId>("gemini-helium");
   const [currentPrice, setCurrentPrice] = useState("");
   const [userNotes, setUserNotes] = useState("");
   const [chartImage, setChartImage] = useState<ProcessedChartImage | null>(null);
@@ -348,7 +348,7 @@ export function AICopilotPanel({
                             : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                         }`}
                       >
-                        {opt.id === "gemini-2.5-flash" ? "2.5 Flash" : "2.5 Pro"}
+                        {opt.shortLabel}
                       </button>
                     );
                   })}
