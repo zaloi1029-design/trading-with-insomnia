@@ -101,7 +101,7 @@ export function TerminalHeader({
           {/* Desktop Symbol Pills */}
           <nav
             aria-label="Chọn tài sản phân tích"
-            className="hidden md:flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+            className="hidden md:flex items-center gap-1 overflow-x-auto no-scrollbar"
           >
             {switcherSymbols.map((sym) => {
               const isActive = sym.tvSymbol === activeSymbol;
@@ -112,7 +112,7 @@ export function TerminalHeader({
                   id={`symbol-btn-${sym.tvSymbol.replace(/[^a-zA-Z0-9]/g, "-")}`}
                   type="button"
                   onClick={() => onSelectSymbol(sym.tvSymbol)}
-                  className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`shrink-0 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                     isActive
                       ? "bg-[var(--navy-primary)] text-white shadow-xs"
                       : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
@@ -126,10 +126,10 @@ export function TerminalHeader({
           </nav>
         </div>
 
-        {/* Right: Clock + Theme Toggle + TradingView + Layout + Profile + Gemini AI */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Session Clock (Desktop) */}
-          <div className="hidden xl:flex items-center gap-2 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs">
+        {/* Right: Clock + Theme Toggle + Layout + Profile + Gemini AI */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Session Clock (Wide Desktop) */}
+          <div className="hidden 2xl:flex items-center gap-2 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs">
             <Clock className="h-3.5 w-3.5 text-[var(--navy-soft-text)]" />
             <span className="font-mono text-[var(--text-primary)] tabular-nums">
               {clockText}
